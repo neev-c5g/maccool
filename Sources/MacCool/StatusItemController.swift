@@ -7,15 +7,18 @@ import SwiftUI
 @MainActor
 final class StatusItemController: NSObject {
     private let model: AppModel
+    private let updates: UpdateChecker
     private let openApp: () -> Void
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: WidgetPanel?
     private var mouseMonitors: [Any] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var segments: [MenuBarSegment] = []
+    private var hasUpdate = false
 
-    init(model: AppModel, openApp: @escaping () -> Void) {
+    init(model: AppModel, updates: UpdateChecker, openApp: @escaping () -> Void) {
         self.model = model
+        self.updates = updates
         self.openApp = openApp
         super.init()
 
@@ -27,7 +30,7 @@ final class StatusItemController: NSObject {
 
         let settingsChange = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in }
         // Delivered on the next turn of the main queue, when the new values are in place.
-        model.objectWillChange.merge(with: settingsChange)
+        model.objectWillChange.merge(with: updates.objectWillChange, settingsChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.updateItem() }
             .store(in: &subscriptions)
@@ -44,15 +47,17 @@ final class StatusItemController: NSObject {
         let selection = UserDefaults.standard.string(forKey: "menuBarItems").flatMap(MenuBarSelection.init) ?? .standard
         let segments = selection.segments(model.snapshot)
         let symbol = selection.showsIcon(model.snapshot) ? (model.isOn ? "fan.fill" : "fan") : nil
-        if self.segments != segments {
+        let hasUpdate = updates.announced != nil
+        if self.segments != segments || self.hasUpdate != hasUpdate {
             self.segments = segments
-            button.attributedTitle = MenuBarTitle.make(segments)
+            self.hasUpdate = hasUpdate
+            button.attributedTitle = MenuBarTitle.make(segments, hasUpdate: hasUpdate)
         }
         if button.image?.accessibilityDescription != symbol {
             button.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: $0) }
         }
-        let text = selection.text(model.snapshot)
-        button.setAccessibilityLabel(text.isEmpty ? "맥쿨" : "맥쿨, \(text)")
+        let parts = ["맥쿨", hasUpdate ? "새 버전 있음" : "", selection.text(model.snapshot)]
+        button.setAccessibilityLabel(parts.filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     @objc private func toggleWidget() {
@@ -64,7 +69,7 @@ final class StatusItemController: NSObject {
         let content = WidgetView(openApp: { [weak self] in
             self?.closeWidget()
             self?.openApp()
-        }).environmentObject(model)
+        }).environmentObject(model).environmentObject(updates)
         let new = WidgetPanel(content: content, anchor: window.convertToScreen(button.convert(button.bounds, to: nil)), screen: screen)
         new.onCancel = { [weak self] in self?.closeWidget() }
         panel = new

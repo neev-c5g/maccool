@@ -6,6 +6,9 @@ extension Color {
     static let gpu = Color(light: 0xF47230, dark: 0xE76624)
     private static let fans = [Color(light: 0x00B894, dark: 0x00A888), Color(light: 0xF2A600, dark: 0xD28E05)]
 
+    /// Marks a new version. Nothing else in the menu bar is blue.
+    static let update = cpu
+
     static func fan(_ index: Int) -> Color { fans[index % fans.count] }
 
     /// Meters go from blue through amber to red as they fill up.
@@ -67,6 +70,7 @@ struct MasterSwitch: View {
 /// Whatever needs the user's attention, each with the one action that fixes it.
 struct Notices: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var updates: UpdateChecker
 
     var body: some View {
         if model.helper == .notInstalled || model.helper == .outdated {
@@ -74,12 +78,12 @@ struct Notices: View {
             notice(
                 "lock.shield", isUpdate ? "팬 도우미를 업데이트해 주세요" : "처음 한 번, 팬 도우미를 설치해 주세요",
                 "팬 속도를 바꾸려면 관리자 권한이 필요합니다. 온도와 사용량은 설치하지 않아도 볼 수 있습니다.",
-                button: isUpdate ? "업데이트…" : "설치…") { model.installHelper() }
+                button: isUpdate ? "업데이트…" : "설치…", action: { model.installHelper() })
         }
         if model.isHeldByOtherApp, model.helper == .ready {
             notice(
                 "lock.fill", "다른 앱이 팬 속도를 고정했습니다", "Stats나 Macs Fan Control의 팬 설정이 켜져 있는지 확인해 주세요.",
-                button: "순정으로") { model.restoreSystemControl() }
+                button: "순정으로", action: { model.restoreSystemControl() })
         }
         if model.isContested {
             notice(
@@ -87,15 +91,21 @@ struct Notices: View {
                 "Stats나 Macs Fan Control의 팬 설정을 자동으로 바꾸거나 종료해 주세요.")
         }
         if let message = model.errorMessage {
-            notice("exclamationmark.triangle.fill", "문제가 생겼습니다", message, button: "닫기") { model.errorMessage = nil }
+            notice("exclamationmark.triangle.fill", "문제가 생겼습니다", message, button: "닫기", action: { model.errorMessage = nil })
+        }
+        if let version = updates.announced {
+            notice(
+                "arrow.down.circle.fill", "맥쿨 \(version) 버전이 나왔습니다", "내려받은 다음 맥쿨을 종료하고 덮어쓰면 됩니다.",
+                tint: .update, button: "받기…", action: { NSWorkspace.shared.open(AppInfo.download) }, dismiss: updates.skipAvailable)
         }
     }
 
     private func notice(
-        _ symbol: String, _ title: String, _ detail: String, button: String? = nil, action: @escaping () -> Void = {}
+        _ symbol: String, _ title: String, _ detail: String, tint: Color = .orange, button: String? = nil,
+        action: @escaping () -> Void = {}, dismiss: (() -> Void)? = nil
     ) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbol).foregroundStyle(.orange).frame(width: 18)
+            Image(systemName: symbol).foregroundStyle(tint).frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.callout.weight(.semibold))
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -103,9 +113,15 @@ struct Notices: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if let button { Button(button, action: action).controlSize(.small) }
+            if let dismiss {
+                Button(action: dismiss) { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .help("이 버전은 그만 알리기")
+                    .accessibilityLabel("이 버전은 그만 알리기")
+            }
         }
         .padding(10)
-        .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

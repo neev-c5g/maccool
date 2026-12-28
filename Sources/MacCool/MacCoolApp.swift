@@ -1,3 +1,4 @@
+import MacCoolCore
 import SwiftUI
 
 @main
@@ -37,11 +38,13 @@ enum MacCoolApp {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = AppModel()
+    let updates = UpdateChecker(current: AppInfo.version, fetch: UpdateChecker.latestRelease(of: AppInfo.repository))
     private var statusItem: StatusItemController?
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItem = StatusItemController(model: model) { [weak self] in self?.showMainWindow() }
+        statusItem = StatusItemController(model: model, updates: updates) { [weak self] in self?.showMainWindow() }
+        updates.start()
         // Stay in the menu bar when macOS starts the app at login.
         let event = NSAppleEventManager.shared().currentAppleEvent
         let atLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
@@ -60,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func showMainWindow() {
         if window == nil {
-            let new = NSWindow(contentViewController: NSHostingController(rootView: MainView().environmentObject(model)))
+            let content = MainView().environmentObject(model).environmentObject(updates)
+            let new = NSWindow(contentViewController: NSHostingController(rootView: content))
             new.title = "맥쿨"
             new.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             new.setContentSize(NSSize(width: 860, height: 640))

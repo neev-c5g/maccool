@@ -169,14 +169,17 @@ private struct SensorsPage: View {
     }
 }
 
-private enum AppInfo {
+enum AppInfo {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
     static let email = "neev-c5g"
     static let repository = "neev-c5g/maccool"
+    static let home = URL(string: "https://github.com/\(repository)")!
+    static let download = home.appending(path: "releases/latest")
 }
 
 private struct SettingsPage: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var updates: UpdateChecker
     @AppStorage("menuBarItems") private var menuBarItems = MenuBarSelection.standard
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
@@ -187,6 +190,9 @@ private struct SettingsPage: View {
                 Toggle("로그인할 때 맥쿨 열기", isOn: Binding(get: { opensAtLogin }, set: setOpensAtLogin))
                     .toggleStyle(.switch)
                     .labelsHidden()
+            }
+            row("새 버전 알림", detail: "하루에 한 번 GitHub에서 확인하고, 새 버전이 있으면 메뉴 막대에 파란 점을 표시합니다.") {
+                Toggle("새 버전 알림", isOn: $updates.isEnabled).toggleStyle(.switch).labelsHidden()
             }
         }
         Card("메뉴 막대에 표시") {
@@ -211,9 +217,15 @@ private struct SettingsPage: View {
             }
         }
         Card("정보") {
-            row("버전") { Text(AppInfo.version).foregroundStyle(.secondary) }
+            row("버전 \(AppInfo.version)", detail: updateStatus) {
+                if updates.available != nil {
+                    Button("받기…") { NSWorkspace.shared.open(AppInfo.download) }
+                } else {
+                    Button("새 버전 확인") { Task { await updates.check() } }.disabled(updates.isChecking)
+                }
+            }
             row("개발자") { Link(AppInfo.email, destination: URL(string: "mailto:\(AppInfo.email)")!) }
-            row("GitHub") { Link(AppInfo.repository, destination: URL(string: "https://github.com/\(AppInfo.repository)")!) }
+            row("GitHub") { Link(AppInfo.repository, destination: AppInfo.home) }
         }
         if model.errorMessage != nil { Notices() }
     }
@@ -222,6 +234,13 @@ private struct SettingsPage: View {
         if let title = item.title(fans: model.snapshot?.fans ?? []) {
             Toggle(title, isOn: $menuBarItems[item]).toggleStyle(.checkbox)
         }
+    }
+
+    private var updateStatus: String? {
+        if updates.isChecking { return "확인하는 중" }
+        if let version = updates.available { return "\(version) 버전이 나왔습니다" }
+        if updates.lastCheckFailed { return "확인하지 못했습니다. 인터넷 연결을 확인해 주세요." }
+        return updates.latest == nil ? nil : "최신 버전입니다"
     }
 
     private var helperStatus: String {
