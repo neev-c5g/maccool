@@ -278,9 +278,11 @@ final class AppModel: ObservableObject {
 
     private func handleSleep(_ event: SleepState.Event) {
         guard sleep.handle(event) else { return }
-        if sleep.isAsleep {
-            if isOn, helper == .ready { client.restore { _ in } }
-        } else {
+        // Going to sleep only stops the requests. Giving the fans back at once would stop them,
+        // and a sleep that is called off seconds later then costs 10 to 20 s of spinning up again.
+        // If the Mac does sleep, the helper's watchdog gives them back within its first
+        // seconds awake, also when it only wakes in the background.
+        if !sleep.isAsleep {
             controllers = []
             lastStep = nil
         }

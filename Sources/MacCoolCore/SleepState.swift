@@ -12,7 +12,7 @@ public struct SleepState: Sendable {
 
     public init() {}
 
-    /// The fans belong to macOS for now.
+    /// No fan requests for now, so the helper lets the fans go back to macOS.
     public var isAsleep: Bool { phase == .goingToSleep }
 
     /// Returns true when `isAsleep` changed.
