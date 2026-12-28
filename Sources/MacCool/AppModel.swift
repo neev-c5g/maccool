@@ -48,7 +48,7 @@ final class AppModel: ObservableObject {
     /// One per fan; rebuilt whenever empty.
     private var controllers: [FanController] = []
     private var lastStep: Date?
-    private var isAsleep = false
+    private var sleep = SleepState()
     private var requestStarted: Date?
     private var lastHelperCheck = Date.distantPast
     private var contestedSamples: [Date] = []
@@ -198,7 +198,7 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshControl() {
-        guard isOn, !isAsleep, helper == .ready, let snapshot, !snapshot.fans.isEmpty else { return }
+        guard isOn, !sleep.isAsleep, helper == .ready, let snapshot, !snapshot.fans.isEmpty else { return }
 
         if controllers.count != snapshot.fans.count {
             controllers = snapshot.fans.indices.map {
@@ -263,24 +263,27 @@ final class AppModel: ObservableObject {
     }
 
     private func observeSleep() {
-        let center = NSWorkspace.shared.notificationCenter
-        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pauseForSleep() }
-        }
-        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.resumeAfterSleep() }
+        let events: [(Notification.Name, SleepState.Event)] = [
+            (NSWorkspace.willSleepNotification, .willSleep),
+            (NSWorkspace.didWakeNotification, .didWake),
+            (NSWorkspace.screensDidSleepNotification, .screensDidSleep),
+            (NSWorkspace.screensDidWakeNotification, .screensDidWake),
+        ]
+        for (name, event) in events {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.handleSleep(event) }
+            }
         }
     }
 
-    private func pauseForSleep() {
-        isAsleep = true
-        if isOn, helper == .ready { client.restore { _ in } }
-    }
-
-    private func resumeAfterSleep() {
-        isAsleep = false
-        controllers = []
-        lastStep = nil
+    private func handleSleep(_ event: SleepState.Event) {
+        guard sleep.handle(event) else { return }
+        if sleep.isAsleep {
+            if isOn, helper == .ready { client.restore { _ in } }
+        } else {
+            controllers = []
+            lastStep = nil
+        }
     }
 }
 
