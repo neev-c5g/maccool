@@ -308,7 +308,10 @@ extension AppModel {
                 ? "온도를 읽지 못해 macOS에 맡겼습니다" : "충분히 시원해서 macOS에 맡겨 두었습니다"
         }
         let fans = snapshot?.fans ?? []
-        if fans.count == 1, let output = outputs.first { return "\(phrase(output.reason))에 맞춰 돌리고 있습니다" }
+        if fans.count == 1, let output = outputs.first {
+            if output.reason == .coolingDown { return "팬 속도를 천천히 줄이고 있습니다" }
+            return "\(phrase(output.reason))에 맞춰 돌리고 있습니다"
+        }
         return zip(fans, outputs).map { "\($0.name): \(phrase($1.reason))" }.joined(separator: "\n")
     }
 
@@ -319,7 +322,7 @@ extension AppModel {
         case .gpuTemperature: return "GPU 온도 \(Format.degrees(snapshot?.hottestGPU))"
         case .cpuUsage: return "CPU 사용량 \(Format.percent(snapshot?.cpuUsage))"
         case .gpuUsage: return "GPU 사용량 \(Format.percent(snapshot?.gpuUsage))"
-        case .coolingDown: return "내려간 온도"
+        case .coolingDown: return "속도 줄이는 중"
         case .overheating: return "과열"
         case .idle, .noSensor: return "최저 속도"
         }
