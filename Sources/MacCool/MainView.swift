@@ -171,7 +171,6 @@ private struct SensorsPage: View {
 
 enum AppInfo {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
-    static let email = "neev-c5g"
     static let repository = "neev-c5g/maccool"
     static let home = URL(string: "https://github.com/\(repository)")!
     static let download = home.appending(path: "releases/latest")
@@ -224,7 +223,7 @@ private struct SettingsPage: View {
                     Button("새 버전 확인") { Task { await updates.check() } }.disabled(updates.isChecking)
                 }
             }
-            row("개발자") { Link(AppInfo.email, destination: URL(string: "mailto:\(AppInfo.email)")!) }
+            row("개발자") { Text("neev-c5g") }
             row("GitHub") { Link(AppInfo.repository, destination: AppInfo.home) }
         }
         if model.errorMessage != nil { Notices() }

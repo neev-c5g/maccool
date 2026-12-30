@@ -11,7 +11,7 @@
 	<key>CFBundleShortVersionString</key><string>1.4</string>
 	<key>CFBundleVersion</key><string>5</string>
 	<key>CFBundleDevelopmentRegion</key><string>ko</string>
-	<key>NSHumanReadableCopyright</key><string>© 2026 neev-c5g (neev-c5g)</string>
+	<key>NSHumanReadableCopyright</key><string>© 2026 neev-c5g</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>

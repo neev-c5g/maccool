@@ -87,4 +87,4 @@ CPU·GPU의 온도와 사용량에 맞춰 맥의 팬을 조절하는 메뉴 막�
 
 ## 만든 사람
 
-neev-c5g · neev-c5g
+neev-c5g
